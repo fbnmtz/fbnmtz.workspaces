@@ -17,6 +17,12 @@ unoccupied hidden workspaces dimmed, "guest" workspaces shown last.
   `omarchy.workspaces` are routed to this clone while enabled)
 - **Author:** fbnmtz
 
+![fbnmtz.workspaces bar and desktop](preview.png)
+
+*Preview: the selected workspace is shown even when empty, highlighted with the
+theme's accent color on the focused monitor. The other occupied workspaces stay
+visible in their per-monitor blocks.*
+
 ## Changes vs stock `omarchy.workspaces`
 
 - `slots`: **20** (stock 10); slots numbered 1–20, no `0` remap.
@@ -57,7 +63,7 @@ unoccupied hidden workspaces dimmed, "guest" workspaces shown last.
   name. The core widget does not need it.
 
 Self-contained inside the plugin folder: `manifest.json`, `Workspaces.qml`,
-`bindings.lua`. (Any `*.bak` scratch file has been removed.)
+`bindings.lua`, `preview.png`. (Any `*.bak` scratch file has been removed.)
 
 ## Install
 
