@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BarWidget {
@@ -22,6 +23,21 @@ BarWidget {
     return screen ? Hyprland.monitorFor(screen) : Hyprland.focusedMonitor
   }
   readonly property string monitorName: root.monitor ? root.monitor.name : ""
+
+  // The active workspace uses the theme's accent on the focused monitor and a
+  // secondary highlight on the others. A theme may define one of these keys in
+  // shell.toml; otherwise the palette's muted color is used.
+  readonly property color secondaryAccent: {
+    var values = Commons.Color.shellValues
+    var keys = ["accent-secondary", "secondary-accent", "bar.accent-secondary",
+                "bar.secondary-accent", "bar.active-secondary", "accent2", "secondary"]
+    for (var i = 0; i < keys.length; i++) {
+      var value = values[keys[i]]
+      if (typeof value === "string" && value.length > 0)
+        return Commons.Color.flatColor(value, Commons.Color.muted)
+    }
+    return Commons.Color.muted
+  }
 
   // Connector -> block, from the file Hyprland keeps them in.
   property var blocks: ({})
@@ -54,6 +70,14 @@ BarWidget {
   }
 
   function activeWorkspaceId() {
+    // Read the live monitor model by name: the object bound to this window can
+    // keep a stale activeWorkspace when another monitor takes focus.
+    var monitors = Hyprland.monitors.values
+    for (var i = 0; i < monitors.length; i++) {
+      var monitor = monitors[i]
+      if (monitor && monitor.name === root.monitorName && monitor.activeWorkspace)
+        return monitor.activeWorkspace.id
+    }
     return root.monitor && root.monitor.activeWorkspace ? root.monitor.activeWorkspace.id : -1
   }
 
@@ -75,12 +99,13 @@ BarWidget {
     return null
   }
 
-  // The first five of the monitor's own, and any of the rest that exist. After
-  // them come workspaces that are only visiting: those of a monitor that is
-  // unplugged, which had no room to join this one's.
+  // Occupied workspaces of this monitor's own, plus any visiting ones, and
+  // always the workspace this monitor currently shows -- even when it is empty.
+  // The other empty, hidden workspaces are left out.
   function workspaceIds() {
     var ids = []
     var values = Hyprland.workspaces.values
+    var active = root.activeWorkspaceId()
 
     for (var i = 0; i < values.length; i++) {
       var workspace = values[i]
@@ -89,15 +114,21 @@ BarWidget {
 
       var occupied = workspace.toplevels &&
                      workspace.toplevels.values.length > 0
-      if (!occupied) continue
+      if (!occupied && id !== active) continue
 
       if (root.blockOf(id) === root.block) {
         ids.push(id)
       } else if (workspace.monitor &&
                  workspace.monitor.name === root.monitorName) {
         ids.push(id)
+      } else if (id === active) {
+        ids.push(id)
       }
     }
+
+    // Hyprland can briefly omit a workspace from the list while it is being
+    // created, so keep the selected one visible in that case too.
+    if (active > 0 && ids.indexOf(active) === -1) ids.push(active)
 
     ids.sort(function(left, right) { return left - right })
     return ids
@@ -264,7 +295,7 @@ BarWidget {
 
         readonly property var workspace: root.workspaceById(modelData)
         readonly property bool occupied: workspace !== null && workspace.toplevels.values.length > 0
-        readonly property bool shown: root.monitor !== null && root.monitor.activeWorkspace !== null && root.monitor.activeWorkspace.id === modelData
+        readonly property bool shown: modelData === root.activeWorkspaceId()
         readonly property int slot: root.slotOf(modelData)
         readonly property bool firstGuest: root.blockOf(modelData) !== root.block && index > 0 && root.blockOf(root.workspaceIds()[index - 1]) === root.block
         required property int index
@@ -275,6 +306,8 @@ BarWidget {
 
         bar: root.bar
         text: shown ? root.modeGlyph(root.activeMode) : String(slot)
+        active: shown
+        activeColor: root.monitor && root.monitor.focused ? Commons.Color.accent : root.secondaryAccent
         opacity: occupied || shown ? 1 : 0.5
         horizontalMargin: 6
         verticalPadding: 6

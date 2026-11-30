@@ -54,16 +54,23 @@ local function pick_monitor(env_name, preferred, detect_index, hard_default)
     return detected[detect_index] or hard_default
 end
 
--- Monitor 1: always present (env FWS_M01, else 1st connected monitor). Keys
--- work with just one monitor.
+-- Monitor 1: env FWS_M01, else 1st connected monitor. On a cold start
+-- hl.get_monitors() is still empty, so the name is nil: o.workspaces.focus()
+-- treats nil as "active monitor" and the keys still work as soon as a monitor
+-- is up. A later `hyprctl reload` binds them to the fixed connector name.
 local WS_MONITOR1 = pick_monitor("FWS_M01", nil, 1, nil)
+local WS_MONITOR1_LABEL = WS_MONITOR1 or "monitor atual"
 -- Monitor 2 and monitor 3: OPTIONAL, same logic. Only registered when present/
 -- detected (or forced with FWS_M02 / FWS_M03). Nothing bound when absent.
 local WS_MONITOR2 = pick_monitor("FWS_M02", nil, 2, nil)
 local WS_MONITOR3 = pick_monitor("FWS_M03", nil, 3, nil)
 
--- Monitor 1 always; monitor 2 (SUPER) and monitor 3 (CTRL) only if present.
--- (keys for monitor 1 + monitor 2 differ today; monitor 2 == monitor 3 logic.)
+-- With just one monitor, monitor 1 takes SUPER (the usual workspace keys).
+-- With two or more it keeps ALT, leaving SUPER for monitor 2 and CTRL for 3.
+-- On a cold start (no monitors detected yet) SUPER is used; a reload fixes it.
+local single_monitor = #detected <= 1 and not WS_MONITOR2 and not WS_MONITOR3
+local MON1_MOD = single_monitor and "SUPER" or "ALT"
+
 for slot = 1, 20 do
     local key
     if slot <= 10 then
@@ -72,10 +79,11 @@ for slot = 1, 20 do
         key = "F" .. tostring(slot - 10)
     end
 
-    -- Monitor 1: always registered. (ALT today; works with just one monitor.)
-    o.rebind("ALT + " .. key, WS_MONITOR1 .. " - Workspace " .. slot,
+    -- Monitor 1: always registered. SUPER when it is the only monitor, ALT
+    -- when there are others (so SUPER/CTRL are free for monitors 2/3).
+    o.rebind(MON1_MOD .. " + " .. key, WS_MONITOR1_LABEL .. " - Workspace " .. slot,
         o.workspaces.focus(slot, WS_MONITOR1))
-    o.rebind("ALT + SHIFT + " .. key, "Mover janela para " .. WS_MONITOR1 .. " - Workspace " .. slot,
+    o.rebind(MON1_MOD .. " + SHIFT + " .. key, "Mover janela para " .. WS_MONITOR1_LABEL .. " - Workspace " .. slot,
         o.workspaces.move_window(slot, true, WS_MONITOR1))
 
     -- Monitor 2: same logic as monitor 3, only if present/detected. (SUPER today.)
